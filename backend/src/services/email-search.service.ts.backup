@@ -1,0 +1,68 @@
+import { elasticsearchClient } from "../config/elasticsearch";
+
+const EMAIL_INDEX = "reachinbox-emails";
+
+interface EmailSearchDocument {
+  id: string;
+  userId: string;
+  senderAccountId: string;
+  toEmail: string;
+  subject: string;
+  body: string;
+  status: string;
+  scheduledAt: Date;
+  sentAt: Date | null;
+  createdAt: Date;
+}
+
+export async function searchEmails(
+  userId: string,
+  searchText: string,
+  status: "SCHEDULED" | "SENT"
+) {
+  const result = await elasticsearchClient.search<EmailSearchDocument>({
+    index: EMAIL_INDEX,
+    query: {
+      bool: {
+        filter: [
+          { term: { userId } },
+          { term: { status } }
+        ],
+        should: [
+          {
+            multi_match: {
+              query: searchText,
+              fields: ["subject", "body"],
+              fuzziness: "AUTO"
+            }
+          },
+          {
+            wildcard: {
+              "subject.keyword": {
+                value: `*${searchText}*`,
+                case_insensitive: true
+              }
+            }
+          },
+          {
+            wildcard: {
+              toEmail: {
+                value: `*${searchText}*`,
+                case_insensitive: true
+              }
+            }
+          }
+        ],
+        minimum_should_match: 1
+      }
+    },
+    sort: [{ createdAt: { order: "desc" } }]
+  });
+
+  return result.hits.hits
+    .filter(hit => hit._source !== undefined)
+    .map(hit => ({
+      id: hit._id,
+      ...hit._source
+    }));
+}

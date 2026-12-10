@@ -1,0 +1,66 @@
+
+<!DOCTYPE html>
+<html>
+<body>
+<h2>ReachInbox Sender API Test</h2>
+
+<button onclick="createSender()">Create Sender</button>
+<button onclick="listSenders()">List Senders</button>
+<button onclick="updateSender()">Update Sender</button>
+<button onclick="deactivateSender()">Deactivate Sender</button>
+
+<pre id="result"></pre>
+
+<script>
+const senderId = "cmxh7daju0001w56worqu0qbe";
+
+async function api(url, options = {}) {
+  const r = await fetch("http://localhost:8000" + url, {
+    ...options,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+  const data = await r.json();
+  document.getElementById("result").textContent =
+    JSON.stringify(data, null, 2);
+  return data;
+}
+
+async function createSender() {
+  await api("/api/senders", {
+    method: "POST",
+    body: JSON.stringify({
+      email: "sender@example.com",
+      displayName: "Demo Sender",
+      hourlyLimit: 100,
+      minDelayMs: 2000
+    })
+  });
+}
+
+async function listSenders() {
+  await api("/api/senders");
+}
+
+async function updateSender() {
+  await api("/api/senders/" + senderId, {
+    method: "PATCH",
+    body: JSON.stringify({
+      hourlyLimit: 50,
+      minDelayMs: 3000
+    })
+  });
+}
+
+async function deactivateSender() {
+  await api("/api/senders/" + senderId, {
+    method: "PATCH",
+    body: JSON.stringify({ isActive: false })
+  });
+}
+</script>
+</body>
+</html>

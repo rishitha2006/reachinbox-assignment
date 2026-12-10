@@ -1,0 +1,68 @@
+
+<!DOCTYPE html>
+<html>
+<head><title>ReachInbox Email API Test</title></head>
+<body>
+<h2>ReachInbox Email API Test</h2>
+
+<button onclick="scheduleEmail()">Schedule Test Email</button>
+<button onclick="listEmails()">View Scheduled Emails</button>
+<button onclick="cancelEmail()">Cancel Test Email</button>
+
+<p>Test Email ID:</p>
+<input id="emailId" style="width:350px" placeholder="Email ID appears here">
+
+<pre id="result"></pre>
+
+<script>
+const senderAccountId = "cmxh7daju0001w56worqu0qbe";
+
+async function api(url, options = {}) {
+  const response = await fetch("http://localhost:8000" + url, {
+    ...options,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+  const data = await response.json();
+  document.getElementById("result").textContent =
+    JSON.stringify(data, null, 2);
+  return data;
+}
+
+async function scheduleEmail() {
+  const data = await api("/api/emails/schedule", {
+    method: "POST",
+    body: JSON.stringify({
+      senderAccountId,
+      toEmail: "test@example.com",
+      subject: "ReachInbox API Test",
+      body: "Testing scheduled email functionality.",
+      scheduledAt: new Date(Date.now() + 10 * 60 * 1000).toISOString()
+    })
+  });
+
+  if (data.success && data.data?.id) {
+    document.getElementById("emailId").value = data.data.id;
+  }
+}
+
+async function listEmails() {
+  await api("/api/emails/scheduled");
+}
+
+async function cancelEmail() {
+  const id = document.getElementById("emailId").value.trim();
+  if (!id) {
+    alert("Schedule an email first.");
+    return;
+  }
+  await api("/api/emails/" + encodeURIComponent(id), {
+    method: "DELETE"
+  });
+}
+</script>
+</body>
+</html>

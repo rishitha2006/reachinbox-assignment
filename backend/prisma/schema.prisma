@@ -1,0 +1,88 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EmailStatus {
+  SCHEDULED
+  PROCESSING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  googleId  String   @unique
+  name      String
+  email     String   @unique
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  senderAccounts SenderAccount[]
+  emails         Email[]
+  slackConnection SlackConnection?
+}
+
+model SenderAccount {
+  id          String   @id @default(cuid())
+  userId      String
+  email       String
+  displayName String?
+  isActive    Boolean  @default(true)
+  hourlyLimit Int      @default(100)
+  minDelayMs  Int      @default(2000)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emails Email[]
+
+  @@unique([userId, email])
+  @@index([userId])
+}
+
+model Email {
+  id             String      @id @default(cuid())
+  userId         String
+  senderAccountId String
+  toEmail        String
+  subject        String
+  body           String      @db.Text
+  attachments Json @default("[]")
+  scheduledAt    DateTime
+  status         EmailStatus @default(SCHEDULED)
+  queueJobId     String?     @unique
+  idempotencyKey String?     @unique
+  sentAt         DateTime?
+  failureReason  String?     @db.Text
+  attempts       Int         @default(0)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  senderAccount SenderAccount @relation(fields: [senderAccountId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([senderAccountId, status, scheduledAt])
+  @@index([scheduledAt])
+}
+
+model SlackConnection {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  teamId      String
+  teamName    String?
+  botUserId   String?
+  accessToken String   @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
