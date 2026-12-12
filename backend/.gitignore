@@ -11,3 +11,7 @@ coverage/
 
 # Prisma generated files
 backend/src/generated/
+
+# Uploaded files
+backend/uploads/
+uploads/
